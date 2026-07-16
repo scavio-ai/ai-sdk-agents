@@ -639,6 +639,39 @@ const availableTools: AvailableTools = {
       beta: true,
     },
   },
+  scavio: {
+    author: 'https://scavio.dev',
+    name: 'scavio',
+    type: 'registry:lib',
+    description:
+      'Scavio search API integration for real-time Google web search. Returns live organic results with titles, links, and snippets, with optional country and language localization.',
+    dependencies: ['zod', 'ai'],
+    files: [
+      {
+        path: 'lib/tools/scavio.ts',
+        type: 'registry:lib',
+        content: fs.readFileSync(
+          path.join(__dirname, '..', 'tools', 'scavio.ts'),
+          'utf-8'
+        ),
+        target: '',
+      },
+    ],
+    ui: {
+      usage: fs.readFileSync(
+        path.join(__dirname, '..', 'usage', 'scavio.txt'),
+        'utf-8'
+      ),
+      title: 'Search',
+      tools: [
+        {
+          title: 'search',
+          description: 'Search Google in real time via the Scavio API',
+        },
+      ],
+      beta: true,
+    },
+  },
 } as const
 
 // Create public/r directory if it doesn't exist

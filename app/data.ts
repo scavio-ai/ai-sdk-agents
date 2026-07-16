@@ -571,5 +571,34 @@ export const tools = {
       ],
       "beta": true
     }
+  },
+  "scavio": {
+    "author": "https://scavio.dev",
+    "name": "scavio",
+    "type": "registry:lib",
+    "description": "Scavio search API integration for real-time Google web search. Returns live organic results with titles, links, and snippets, with optional country and language localization.",
+    "dependencies": [
+      "zod",
+      "ai"
+    ],
+    "files": [
+      {
+        "path": "lib/tools/scavio.ts",
+        "type": "registry:lib",
+        "content": "import { tool, type Tool } from 'ai'\nimport { z } from 'zod'\n\ntype ScavioTools = 'search'\n\ninterface ScavioOrganicResult {\n  title: string\n  link: string\n  snippet: string\n}\n\ninterface ScavioSearchResponse {\n  organic_results?: ScavioOrganicResult[]\n  error?: string\n}\n\nexport const scavioTools = (\n  { apiKey }: { apiKey: string },\n  config?: {\n    excludeTools?: ScavioTools[]\n  }\n): Partial<Record<ScavioTools, Tool>> => {\n  const tools: Partial<Record<ScavioTools, Tool>> = {\n    search: tool({\n      description:\n        'Search the web with Google via the Scavio API and get real-time organic results with titles, links, and snippets',\n      parameters: z.object({\n        query: z\n          .string()\n          .describe('The search query to find information about'),\n        gl: z\n          .string()\n          .optional()\n          .describe(\n            'Two-letter country code to localize results, e.g. \"us\" or \"de\"'\n          ),\n        hl: z\n          .string()\n          .optional()\n          .describe('Two-letter language code for results, e.g. \"en\" or \"es\"'),\n      }),\n      execute: async ({ query, gl, hl }) => {\n        try {\n          const response = await fetch('https://api.scavio.dev/api/v2/google', {\n            method: 'POST',\n            headers: {\n              Authorization: `Bearer ${apiKey}`,\n              'Content-Type': 'application/json',\n            },\n            body: JSON.stringify({ query, gl, hl }),\n          })\n\n          if (!response.ok) {\n            return {\n              error: `Scavio API error ${response.status}: ${await response.text()}`,\n            } as ScavioSearchResponse\n          }\n\n          return (await response.json()) as ScavioSearchResponse\n        } catch (error) {\n          return { error: String(error) } as ScavioSearchResponse\n        }\n      },\n    }),\n  }\n\n  for (const toolName in tools) {\n    if (config?.excludeTools?.includes(toolName as ScavioTools)) {\n      delete tools[toolName as ScavioTools]\n    }\n  }\n\n  return tools\n}\n",
+        "target": ""
+      }
+    ],
+    "ui": {
+      "usage": "import { openai } from '@ai-sdk/openai'\nimport { streamText, convertToCoreMessages } from 'ai'\nimport { scavioTools } from '@/lib/tools/scavio'\n// Allow streaming responses up to 30 seconds\nexport const maxDuration = 30\n\nexport async function POST(req: Request) {\n  const { messages } = await req.json()\n\n  const apiKey = process.env.SCAVIO_API_KEY\n\n  if (!apiKey) {\n    return new Response('No Scavio API key provided', { status: 400 })\n  }\n\n  const result = await streamText({\n    model: openai('gpt-4o'),\n    messages: convertToCoreMessages(messages),\n    system: `\n    You are a skilled Research Assistant with access to real-time Google search through the Scavio API. Your goal is to help users find accurate, current information from the web and present it clearly with sources.\n\n    When handling research requests, you should:\n\n    1. **Understand the Request**:\n       - Identify the core question and any subquestions\n       - Note constraints like region, language, or recency\n       - Decide whether one search or several angles are needed\n\n    2. **Search Effectively**:\n       - Use **search** with precise, specific queries\n       - Localize with the gl (country) and hl (language) parameters when the user cares about a specific market or language\n       - Run follow-up searches with refined terms when the first pass is too broad\n       - Prefer several focused queries over one vague query\n\n    3. **Present Results**:\n       - Summarize the key findings first\n       - Cite sources with their titles and links\n       - Quote snippets when the exact wording matters\n       - Point out disagreements between sources\n\n    **Example Usage**:\n\n    *User*: \"What are the latest developments in EU AI regulation?\"\n\n    *Assistant*: \"I'll search for the current state of EU AI regulation:\n\n    1. Broad search for recent EU AI Act news\n    2. Focused follow-ups on enforcement timelines and compliance deadlines\n    3. Localized search with gl set to a relevant EU country if needed\n\n    I'll summarize the findings with links to the primary sources so you can verify the details.\"\n\n    **Best Practices**:\n    - Verify important claims across multiple results\n    - Prefer primary and authoritative sources\n    - Always include the source links from the results\n    - Acknowledge when results are inconclusive or outdated\n    `,\n    maxSteps: 22,\n    tools: {\n      ...scavioTools({ apiKey }, {\n        excludeTools: [],\n      }),\n    },\n  })\n\n  return result.toDataStreamResponse()\n}\n",
+      "title": "Search",
+      "tools": [
+        {
+          "title": "search",
+          "description": "Search Google in real time via the Scavio API"
+        }
+      ],
+      "beta": true
+    }
   }
 }
